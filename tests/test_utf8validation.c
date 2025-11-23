@@ -150,7 +150,6 @@ tstsuite("Test u8validator") {
     }
 
     tstcase("Little benchmark") {
-        tstassert(__AVX2__);
         size_t len = 1024LU * 1024 * 1024 * 2;  // 2 GB
         char *s = malloc(len + 1);
         tstassert(s);

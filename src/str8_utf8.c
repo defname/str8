@@ -12,7 +12,7 @@
 #include "u8validator.h"
 
 // Include SIMD intrinsics based on architecture
-#if defined(__AVX2__) || defined(__SSE4_1__)
+#if defined(__AVX2__)
     #include <immintrin.h> // x86 SSE/AVX
 #endif
 
@@ -46,7 +46,7 @@ const char *lookup_idx_scalar(const char *str, size_t size, size_t *char_count, 
     return NULL;
 }
 
-#if defined(__AVX2__) || defined(__SSE4_1__)
+#if defined(__AVX2__)
 
 /**
  * @brief Align p to n
