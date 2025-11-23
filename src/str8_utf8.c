@@ -23,18 +23,6 @@
 
 
 static inline __attribute__((always_inline))
-bool is_ascii_scalar(const char *str, size_t size) {
-    const char *end = str + size;
-    for (; str < end; str++) {
-        if (__builtin_expect(*str & 0x80, 0)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-
-static inline __attribute__((always_inline))
 size_t count_chars_scalar(const char *str, size_t size) {
     const char *end = str + size;
     size_t count = 0;
