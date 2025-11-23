@@ -7,31 +7,32 @@
 #include <string.h>  // strnlen()
 #include <time.h>  // time()
 
-#include "src/str8_simd.h"
+#include "src/str8_utf8.h"
 
-void verify_is_ascii(const char *s, bool expected, const char *descr) {
+void verify_validate(const char *s, bool expected, const char *descr) {
     TEST_CASE(descr);
     size_t size = strlen(s);
-    bool result = is_ascii(s, size);
-    TEST_CHECK_EQUAL(result, expected, "%d", "is_ascii");
+    bool ascii = true;
+    bool result = validate(s, size, &ascii);
+    TEST_CHECK_EQUAL(ascii, expected, "%d", "is_ascii");
 }
 
 void test_is_ascii(void) {
-    verify_is_ascii("Hello World", true, "ASCII String");
-    verify_is_ascii("Hello € World", false, "String with Euro sign");
-    verify_is_ascii("äöü", false, "String with Umlauts");
-    verify_is_ascii("", true, "Empty string");
+    verify_validate("Hello World", true, "ASCII String");
+    verify_validate("Hello € World", false, "String with Euro sign");
+    verify_validate("äöü", false, "String with Umlauts");
+    verify_validate("", true, "Empty string");
 }
 
 void test_is_ascii_random(void) {
     for (int i=0; i<100; i++) {
         char *s = generate_random_string(ascii_charset, ascii_charset_size, rand() % 10000);
-        verify_is_ascii(s, true, s);
+        verify_validate(s, true, s);
         free(s);
     }
     for (int i=0; i<100; i++) {
         char *s = generate_random_string(utf8_charset, utf8_charset_size, rand() % 10000 + 1);
-        verify_is_ascii(s, false, s);
+        verify_validate(s, false, s);
         free(s);
     }
 }

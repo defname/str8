@@ -3,7 +3,7 @@
 #include <string.h>
 #include "str8_header.h"
 #include "str8_checkpoints.h"
-#include "str8_simd.h"
+#include "str8_utf8.h"
 
 /**
  * @brief Calculate the total number of bytes needed for the header.
@@ -237,7 +237,8 @@ str8 str8append_(str8 str, const char *other, size_t max_size, str8_reallocator 
     size_t other_size = max_size ? strnlen(other, max_size) : strlen(other);
 
     size_t new_size = size + other_size;
-    bool new_ascii = is_ascii(other, other_size);
+    bool new_ascii = false;
+    validate(other, other_size, &new_ascii);
 
     size_t new_capacity = capacity;
     if (new_size > new_capacity) {

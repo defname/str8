@@ -17,6 +17,25 @@
       }
     },
     {
+      "name": "debug-avx2",
+      "displayName": "Debug with AVX2",
+      "description": "Debug build with AVX2 enabled.",
+      "inherits": "debug",
+      "cacheVariables": {
+        "SIMD_LEVEL": "AVX2"
+      }
+    },
+    {
+      "name": "debug-sse41",
+      "displayName": "Debug with SSE4.1",
+      "description": "Debug build with SSE4.1 enabled.",
+      "inherits": "debug",
+      "cacheVariables": {
+        "SIMD_LEVEL": "SSE4.1"
+      }
+    },
+
+    {
       "name": "asan",
       "displayName": "ASan (Address Sanitizer)",
       "description": "Debug build with AddressSanitizer enabled.",
@@ -26,6 +45,25 @@
         "CMAKE_BUILD_TYPE": "ASan"
       }
     },
+    {
+      "name": "asan-avx2",
+      "displayName": "ASan with AVX2",
+      "description": "ASan build with AVX2 enabled.",
+      "inherits": "asan",
+      "cacheVariables": {
+        "SIMD_LEVEL": "AVX2"
+      }
+    },
+    {
+      "name": "asan-sse41",
+      "displayName": "ASan with SSE4.1",
+      "description": "ASan build with SSE4.1 enabled.",
+      "inherits": "asan",
+      "cacheVariables": {
+        "SIMD_LEVEL": "SSE4.1"
+      }
+    },
+
     {
       "name": "release",
       "displayName": "Release",
@@ -43,8 +81,20 @@
       "configurePreset": "debug"
     },
     {
+      "name": "debug-avx2",
+      "configurePreset": "debug-avx2"
+    },
+    {
+      "name": "debug-sse41",
+      "configurePreset": "debug-sse41"
+    },
+    {
       "name": "asan",
       "configurePreset": "asan"
+    },
+    {
+      "name": "asan-avx2",
+      "configurePreset": "asan-avx2"
     },
     {
       "name": "release",
@@ -58,8 +108,18 @@
       "output": { "outputOnFailure": true }
     },
     {
+      "name": "debug-avx2",
+      "configurePreset": "debug-avx2",
+      "output": { "outputOnFailure": true }
+    },
+    {
       "name": "asan",
       "configurePreset": "asan",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "asan-avx2",
+      "configurePreset": "asan-avx2",
       "output": { "outputOnFailure": true }
     }
   ]

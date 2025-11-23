@@ -4,7 +4,7 @@
 #include "src/str8_header.h"
 #include "src/str8_checkpoints.h"
 #include "src/str8_memory.h"
-#include "src/str8_simd.h"
+#include "src/str8_utf8.h"
 
 
 void check_simple(const char *s) {

@@ -3,32 +3,23 @@
  * @brief SIMD-accelerated implementations for string analysis.
  */
 
-#include "str8_simd.h"
+#include "str8_utf8.h"
 #include <string.h> // For strnlen fallback
 #include <stdint.h>
 #include <stdbool.h>
 
+#include "z_validate.h"
+#include "u8validator.h"
+
 // Include SIMD intrinsics based on architecture
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(__AVX2__)
     #include <immintrin.h> // x86 SSE/AVX
 #endif
 
 // Define PAGE_SIZE for the page boundary check
 #ifndef PAGE_SIZE
-#define PAGE_SIZE 4096 // Common page size, can be queried via sysconf(_SC_PAGESIZE)
+    #define PAGE_SIZE 4096 // Common page size, can be queried via sysconf(_SC_PAGESIZE)
 #endif
-
-
-static inline __attribute__((always_inline))
-bool is_ascii_scalar(const char *str, size_t size) {
-    const char *end = str + size;
-    for (; str < end; str++) {
-        if (__builtin_expect(*str & 0x80, 0)) {
-            return false;
-        }
-    }
-    return true;
-}
 
 
 static inline __attribute__((always_inline))
@@ -55,7 +46,7 @@ const char *lookup_idx_scalar(const char *str, size_t size, size_t *char_count, 
     return NULL;
 }
 
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(__AVX2__)
 
 /**
  * @brief Align p to n
@@ -63,66 +54,6 @@ const char *lookup_idx_scalar(const char *str, size_t size, size_t *char_count, 
 static inline __attribute__((always_inline))
 const char *align_to(const char *p, size_t n) {
     return (const char*)(((uintptr_t)p + n - 1) & ~(n - 1));
-}
-
-
-/**
- * @brief Read 32 bytes from p. Address sanitizer deactivated for this function!
- *
- * p NEED to be aligned correctly to 32 bytes.
- */
-__attribute__((__no_sanitize_address__))
-static inline __attribute__((always_inline))
-__m256i load_bytes_insecure(const char *p) {
-    return _mm256_load_si256((const __m256i *)p);
-}
-
-
-/**
- * @brief Check if there is a non-ASCII character in str.
- *
- * @param str Pointer to the string to check. Needs to be aligned correctly!
- * @param size Size in bytes of str (strlen(str)).
- *
- * @returns true if there is no non-ASCII character found, false otherwise
- */
-static inline __attribute__((always_inline))
-bool is_ascii_avx2(const char *str, size_t size) {
-    const char *end = str + size;
-    for (; str < end; str += sizeof(__m256i)) {
-        if (__builtin_expect(_mm256_movemask_epi8(load_bytes_insecure(str)), 0)) {
-            return false;
-        }
-    }
-    return true;
-}
-
-
-bool is_ascii(const char *str, size_t size) {
-    const char *p = str;
-    const char * const end = str + size;
-    const size_t V = 32;
-
-    // --- Scalar prefix to align p to a 32-byte boundary ---
-    const char *aligned_p = align_to(p, V);
-    if (aligned_p > end) {
-        return is_ascii_scalar(p, end - p);
-    }
-
-    size_t prologue_len = aligned_p - p;
-    if (!is_ascii_scalar(p, prologue_len)) {
-        return false;
-    }
-    p += prologue_len;
-
-    // --- SIMD main loop ---
-    size_t remaining_size = end - p;
-    size_t simd_len = remaining_size & ~(V - 1);
-    if (!is_ascii_avx2(p, simd_len)) return false;
-    p += simd_len;
-
-    // --- Scalar tail ---
-    return is_ascii_scalar(p, end - p);
 }
 
 
@@ -143,7 +74,7 @@ size_t count_chars_avx2(const char *str, size_t size) {
     const __m256i mask_C0 = _mm256_set1_epi8((char)0xC0); // Bits 7+6
 
     for (; str < end; str += sizeof(__m256i)) {
-        __m256i chunk = load_bytes_insecure(str);
+        __m256i chunk = _mm256_loadu_si256((const __m256i *)str);
         __m256i top_bits = _mm256_and_si256(chunk, mask_C0);
         __m256i cont_bytes = _mm256_cmpeq_epi8(top_bits, mask_80);
         int cont_mask = _mm256_movemask_epi8(cont_bytes);
@@ -190,7 +121,7 @@ const char *lookup_idx_avx2(const char *str, size_t size, size_t *char_count, si
     const __m256i mask_80 = _mm256_set1_epi8(0x80);
 
     for (; str < end; str += step) {
-        __m256i chunk = load_bytes_insecure(str);
+        __m256i chunk = _mm256_loadu_si256((const __m256i *)str);
         __m256i top_bits = _mm256_and_si256(chunk, mask_c0);
         __m256i cont_bytes = _mm256_cmpeq_epi8(top_bits, mask_80);
         
@@ -243,10 +174,6 @@ const char *lookup_idx(const char *str, size_t size, size_t target_idx) {
 
 #else
 
-bool is_ascii(const char *str, size_t size) {
-    return is_ascii_scalar(str, size);
-}
-
 size_t count_chars(const char *str, size_t size) {
     return count_chars_scalar(str, size);
 }
@@ -257,3 +184,89 @@ const char *lookup_idx(const char *str, size_t size, size_t target_idx) {
 }
 
 #endif
+
+
+
+
+const uint8_t length_lut[16] = {
+// 0 1 2 3 4 5 6 7 8 9 A B C D E F
+   1,1,1,1,1,1,1,1,0,0,0,0,2,2,3,4
+};
+
+bool validate_scalar_(const char *chunk, size_t size, bool *is_ascii) {
+    uint8_t remaining = 0;
+
+    uint8_t ascii_mask = 0;
+    uint8_t error = 0;
+    uint8_t first_byte = 0;
+    size_t i = 0;
+
+    for (; i<size; i++) {
+        uint8_t byte = chunk[i];
+
+        uint8_t top_nibble = byte >> 4;
+        uint8_t len = length_lut[top_nibble];
+        ascii_mask |= len;
+
+        uint8_t is_cont = (len == 0);
+ 
+        // check if start/continuation bytes are correct
+        error |= (is_cont && remaining == 0) || (!is_cont && remaining > 0);
+
+        // check for invalid bytes C0, C1, which should never appear
+        error |= (byte == 0xC0 || byte == 0xC1);
+
+        // check overlong character encodings
+        error |= (first_byte == 0xE0 && byte < 0xA0);
+        error |= (first_byte == 0xF0 && byte < 0x90);
+
+        // check for surrogates
+        error |= (first_byte == 0xED && byte >= 0xA0);
+
+        // check for out-of-range-codepoints
+        error |= (first_byte > 0xF4);
+        error |= (first_byte == 0xF4 && byte > 0x8F);
+        error |= (!is_cont && byte > 0xF4);
+
+        if (__builtin_expect(error, 0)) break;
+
+        first_byte = is_cont ? first_byte : byte;
+        remaining = is_cont ? (remaining - 1) : (len - 1);
+    }
+    if (i != size || remaining != 0) {
+        // the error can be analyzed further
+        error |= 1;
+    }
+    // ascii_mask == 1 => len == 1 for all bytes
+    if (is_ascii) {
+        *is_ascii = (ascii_mask != 1);
+    }
+
+    return error == 0;
+}
+
+bool validate(const char *str, size_t size, bool *is_ascii) {
+#if defined(__AVX2__) || defined(__SSE4_1__)
+#define USE_Z_VALIDATE
+#if defined(USE_Z_VALIDATE)
+    uint8_t is_ascii_dummy;
+    int result = z_validate_utf8(str, size, &is_ascii_dummy);
+    if (is_ascii) {
+        *is_ascii = is_ascii_dummy;
+    }
+    return (result != 0);
+#else
+    U8Validator v;
+    u8validator_init(&v);
+    u8validator_update(&v, str, size);
+    U8ValidatorResult r = u8validator_finalize(&v);
+    if (is_ascii) {
+        *is_ascii = v.ascii;
+    }
+    return (r == VALID);
+#endif
+
+#else
+    return validate_scalar_(str, size, is_ascii);
+#endif
+}

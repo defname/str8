@@ -45,12 +45,29 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     endif()
 endif()
 
+# Include the module to check for CPU features
+include(CheckCCompilerFlag)
+
 # Architektur-spezifische SIMD-Flags hinzufügen, wenn die Option aktiviert ist
 if(USE_SIMD)
+    # Erlaube dem Benutzer, den SIMD-Level auszuwählen (z.B. über CMake-Presets)
+    set(SIMD_LEVEL "SSE4.1" CACHE STRING "Choose SIMD level: None, SSE4.1, AVX2")
+    message(STATUS "SIMD is enabled. Selected level: ${SIMD_LEVEL}")
+
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
-        message(STATUS "x86_64 architecture detected, enabling SSE4.2")
-        # add_compile_options(-msse4.2)
-        add_compile_options(-march=native)
+        if(SIMD_LEVEL STREQUAL "AVX2")
+            check_c_compiler_flag("-mavx2" COMPILER_SUPPORTS_AVX2)
+            if(COMPILER_SUPPORTS_AVX2)
+                message(STATUS "Compiler supports AVX2. Enabling AVX2 optimizations.")
+                add_compile_options(-mavx2)
+            endif()
+        elseif(SIMD_LEVEL STREQUAL "SSE4.1")
+            check_c_compiler_flag("-msse4.1" COMPILER_SUPPORTS_SSE4_1)
+            if(COMPILER_SUPPORTS_SSE4_1)
+                message(STATUS "Compiler supports SSE4.1. Enabling SSE4.1 optimizations.")
+                add_compile_options(-msse4.1)
+            endif()
+        endif()
     elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")
         message(STATUS "AArch64 architecture detected, NEON is enabled by default.")
     endif()
@@ -80,3 +97,9 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
     # --- Add tests ---
     add_subdirectory(tests)
 endif()
+
+# Erstelle einen Symlink für compile_commands.json im Projekt-Stammverzeichnis
+execute_process(
+    COMMAND ${CMAKE_COMMAND} -E create_symlink
+            ${CMAKE_BINARY_DIR}/compile_commands.json
+            ${CMAKE_SOURCE_DIR}/compile_commands.json)

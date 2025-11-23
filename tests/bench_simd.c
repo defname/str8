@@ -2,13 +2,13 @@
 #include "bench_helper.h"
 #include <string.h>
 
-#include "src/str8_simd.h"
+#include "src/str8_utf8.h"
 
 #define BENCH_COUNT 1000
 
 // Use a volatile sink to prevent the compiler from optimizing away results.
 volatile size_t sink_size;
-volatile bool sink_bool;
+bool sink_bool;
 
 int main(void) {
 
@@ -42,7 +42,7 @@ int main(void) {
         char *s = strings[i];
         size_t size = sizes[i];
         double t = MEASURE_TIME({
-            sink_bool = is_ascii(s, size);
+            validate(s, size, &sink_bool);
         });
         BENCH_UPDATE(is_ascii_simd, t, size);
     }
