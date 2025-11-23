@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <string.h>  // memcpy
 #include "str8_header.h"
-#include "str8_simd.h"
+#include "str8_utf8.h"
 #include "str8_debug.h"
 
 /** @brief Return the offset from list start to idx in bytes. */

@@ -7,7 +7,7 @@
 #include "src/str8_debug.h"
 #include "src/str8_header.h"
 #include "src/str8.h"
-#include "src/str8_simd.h"
+#include "src/str8_utf8.h"
 
 
 void test_checkpoints_entry_offset(void) {

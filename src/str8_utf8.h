@@ -3,21 +3,24 @@
  * @brief Public interface for SIMD-accelerated string analysis functions.
  */
 
-#ifndef STR8_SIMD_H
-#define STR8_SIMD_H
+#ifndef STR8_UTF8_H
+#define STR8_UTF8_H
 
 #include <stddef.h>
 #include <stdbool.h>
 
 /**
- * @brief Check if there is a non-ASCII character in str.
+ * @brief Validate UTF-8 string.
+ *
+ * Check for correct structure and semantic.
  *
  * @param str Pointer to the string to check.
  * @param size Size in bytes of str (strlen(str)).
+ * @param is_ascii Will set to true if str consists only of ASCII characters.
  *
- * @returns true if there is no non-ASCII character found, false otherwise
+ * @returns true if there str is valid, false otherwise.
  */
-bool is_ascii(const char *str, size_t size);
+bool validate(const char *str, size_t size, bool *is_ascii);
 
 /**
  * @brief Count the number of characters in str.

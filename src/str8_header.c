@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "str8_debug.h"
-#include "str8_simd.h"
+#include "str8_utf8.h"
 
 /**
  * @brief Get the content of a header field.
